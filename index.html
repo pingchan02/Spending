@@ -2,8 +2,16 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>個人記帳本 · Spendee 風格</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>個人記帳本</title>
+  <!-- 讓手機加入主畫面後以全螢幕獨立 App 模式開啟 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="個人記帳本" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#648270" />
+  <link id="app-favicon" rel="icon" type="image/png" />
+  <link id="apple-touch-icon" rel="apple-touch-icon" sizes="512x512" />
   <!-- 載入 Inter 字體 -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1297,7 +1305,7 @@
           const isRecurring = item.source === 'Recurring';
           return `
             <div class="flex items-center justify-between gap-3 py-3 px-4 hover:bg-sand-50/90 transition group">
-              <div class="flex items-center gap-3 min-w-0">
+              <div data-edit-tx="${item.id}" class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer" title="點擊編輯此筆支出">
                 <div class="w-10 h-10 rounded-2xl flex items-center justify-center text-lg shrink-0" style="background-color: ${cat.color}20;">
                   ${cat.icon}
                 </div>
@@ -1312,8 +1320,18 @@
                 </div>
               </div>
 
-              <div class="flex items-center gap-2.5 shrink-0">
-                <span class="text-base sm:text-lg font-bold text-ink-900">-${formatGBP(item.amount)}</span>
+              <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <span data-edit-tx="${item.id}" class="text-base sm:text-lg font-bold text-ink-900 cursor-pointer">-${formatGBP(item.amount)}</span>
+                <button
+                  type="button"
+                  data-edit-tx="${item.id}"
+                  title="編輯此筆紀錄"
+                  class="w-7 h-7 rounded-lg text-ink-400 hover:text-sage-700 hover:bg-sage-50 flex items-center justify-center transition cursor-pointer"
+                >
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                  </svg>
+                </button>
                 <button
                   type="button"
                   data-delete-tx="${item.id}"
@@ -1477,41 +1495,45 @@
 
     function setEntryMode(mode) {
       state.entryMode = mode;
-      const isRecurring = mode === 'recurring';
-
+      const isExpense = mode === 'expense';
       const tabExp = document.getElementById('mode-tab-expense');
       const tabRec = document.getElementById('mode-tab-recurring');
 
-      tabExp.className = !isRecurring
+      tabExp.className = isExpense
+        ? 'px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-white text-ink-900 shadow-xs transition cursor-pointer'
+        : 'px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium text-ink-500 hover:text-ink-900 transition cursor-pointer';
+      tabRec.className = !isExpense
         ? 'px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-white text-ink-900 shadow-xs transition cursor-pointer'
         : 'px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium text-ink-500 hover:text-ink-900 transition cursor-pointer';
 
-      tabRec.className = isRecurring
-        ? 'px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-white text-ink-900 shadow-xs transition cursor-pointer'
-        : 'px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium text-ink-500 hover:text-ink-900 transition cursor-pointer';
-
-      document.getElementById('field-recurring-name').classList.toggle('hidden', !isRecurring);
-      document.getElementById('fields-single-expense').classList.toggle('hidden', isRecurring);
-      document.getElementById('fields-recurring-expense').classList.toggle('hidden', !isRecurring);
-      document.getElementById('btn-save-and-another').classList.toggle('hidden', isRecurring);
+      document.getElementById('fields-single-expense').classList.toggle('hidden', !isExpense);
+      document.getElementById('field-recurring-name').classList.toggle('hidden', isExpense);
+      document.getElementById('fields-recurring-expense').classList.toggle('hidden', isExpense);
+      document.getElementById('btn-save-and-another').classList.toggle('hidden', !isExpense);
     }
 
-    function openEntryModal(mode = 'expense', editRule = null) {
+    function openEntryModal(mode = 'expense', editItem = null) {
       const modal = document.getElementById('entry-modal');
-      document.getElementById('entry-edit-id').value = editRule ? editRule.id : '';
+      document.getElementById('entry-edit-id').value = editItem ? editItem.id : '';
       document.getElementById('calc-preview-badge').classList.add('hidden');
 
       setEntryMode(mode);
 
-      if (editRule) {
-        state.selectedFormCategory = editRule.category || 'Rent & Bills';
-        document.getElementById('entry-amount').value = editRule.amount;
-        document.getElementById('entry-rec-name').value = editRule.name || '';
-        document.getElementById('entry-frequency').value = editRule.frequency || 'Monthly';
-        document.getElementById('entry-next-due').value = editRule.nextDueDate || getTodayISO();
-        document.getElementById('entry-end-date').value = editRule.endDate || '';
-        document.getElementById('entry-status').value = editRule.status || 'Active';
-        document.getElementById('entry-rec-notes').value = editRule.notes || '';
+      if (editItem && mode === 'expense') {
+        state.selectedFormCategory = CATEGORY_MAP[editItem.category] ? editItem.category : 'Others';
+        document.getElementById('entry-amount').value = editItem.amount;
+        document.getElementById('entry-date').value = editItem.date || getTodayISO();
+        document.getElementById('entry-notes').value = editItem.notes || '';
+        document.getElementById('btn-save-and-another').classList.add('hidden');
+      } else if (editItem && mode === 'recurring') {
+        state.selectedFormCategory = CATEGORY_MAP[editItem.category] ? editItem.category : 'Rent & Bills';
+        document.getElementById('entry-amount').value = editItem.amount;
+        document.getElementById('entry-rec-name').value = editItem.name || '';
+        document.getElementById('entry-frequency').value = editItem.frequency || 'Monthly';
+        document.getElementById('entry-next-due').value = editItem.nextDueDate || getTodayISO();
+        document.getElementById('entry-end-date').value = editItem.endDate || '';
+        document.getElementById('entry-status').value = editItem.status || 'Active';
+        document.getElementById('entry-rec-notes').value = editItem.notes || '';
       } else {
         document.getElementById('entry-amount').value = '';
         document.getElementById('entry-date').value = getTodayISO();
@@ -1544,8 +1566,28 @@
       }
 
       if (state.entryMode === 'expense') {
+        const editId = document.getElementById('entry-edit-id').value;
         const dateVal = document.getElementById('entry-date').value || getTodayISO();
         const notesVal = document.getElementById('entry-notes').value.trim();
+
+        if (editId) {
+          const idx = state.transactions.findIndex(t => t.id === editId);
+          if (idx !== -1) {
+            state.transactions[idx] = {
+              ...state.transactions[idx],
+              date: dateVal,
+              month: toYearMonth(dateVal),
+              category: state.selectedFormCategory,
+              amount,
+              notes: notesVal,
+            };
+          }
+          saveState();
+          renderAll();
+          showToast(`已更新 ${state.selectedFormCategory} ${formatGBP(amount)}`);
+          closeEntryModal();
+          return true;
+        }
 
         state.transactions.unshift({
           id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -2057,6 +2099,13 @@
       });
 
       document.getElementById('transactions-grouped-container').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-edit-tx]');
+        if (editBtn) {
+          const tx = state.transactions.find(t => t.id === editBtn.dataset.editTx);
+          if (tx) openEntryModal('expense', tx);
+          return;
+        }
+
         const delBtn = e.target.closest('[data-delete-tx]');
         if (!delBtn) return;
         const id = delBtn.dataset.deleteTx;
@@ -2180,7 +2229,65 @@
     }
 
     // 啟動應用程式：載入本機資料、靜默檢查並自動入帳已到期的定期支出
+    function generateAppIcons() {
+      try {
+        const size = 512;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+
+        // 1. 霧感鼠尾草綠滿版底色 (iOS 會自動裁切圓角，滿版最不會出現白邊)
+        ctx.fillStyle = '#67806E';
+        ctx.fillRect(0, 0, size, size);
+
+        const cx = size / 2;
+        const cy = size / 2;
+
+        // 2. 溫潤淺麥黃硬幣主體 (#E6D8B8)
+        ctx.beginPath();
+        ctx.arc(cx, cy, 174, 0, Math.PI * 2);
+        ctx.fillStyle = '#E6D8B8';
+        ctx.fill();
+
+        // 3. 圓潤雙環細線 (#263129)
+        ctx.strokeStyle = '#263129';
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 152, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 139, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 4. 左右對稱裝飾小圓點
+        ctx.fillStyle = '#263129';
+        ctx.beginPath();
+        ctx.arc(cx - 104, cy + 4, 6.5, 0, Math.PI * 2);
+        ctx.arc(cx + 104, cy + 4, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 5. 中央 £ 符號
+        ctx.fillStyle = '#263129';
+        ctx.font = '700 156px Georgia, "Times New Roman", serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('£', cx, cy + 10);
+
+        const pngUrl = canvas.toDataURL('image/png');
+        const appleIcon = document.getElementById('apple-touch-icon');
+        const favIcon = document.getElementById('app-favicon');
+        if (appleIcon) appleIcon.href = pngUrl;
+        if (favIcon) favIcon.href = pngUrl;
+      } catch (err) {
+        console.warn('產生主畫面圖示失敗：', err);
+      }
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
+      generateAppIcons();
       loadState();
       triggerDueRecurringExpenses(true);
       bindEvents();
